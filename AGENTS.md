@@ -14,19 +14,18 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" A
 ./gradlew assembleDebug --no-daemon        # 编译调试 APK（常规由 CI 构建；本地排障可临时执行，不作为发布产物）
 ./gradlew test --no-daemon                 # 运行单元测试（例数以 grep -rh '@Test' app/src/test --include="*.kt" | wc -l 现取，debug 变体）
 ./gradlew lint --no-daemon                 # Lint（Android 默认规则）
-./gradlew clean                            # 清理构建产物
+./gradlew clean --no-daemon                # 清理构建产物
 ```
 
 Gradle 命令加 `--no-daemon` 的原因见全局 `toolchain-setup` skill（防 Daemon 累积撑爆内存）。
 
-测试：`app/src/test/` 含 `ALSAScannerTest`（类型识别/声道配置/hw_params 解析/设备节点去重）、`ChannelTypeRulesTest`（关键词优先级/usage→类型映射）、`ChannelMergeLogicTest`（跨源去重/设备 key/活跃判定）、`AudioEventRepositoryTest`（事件记录/环形缓冲容量淘汰/清空）、`GetAudioChannelsUseCaseTest`（用例层编排）、`ShareReportFormatterTest`（分享报告文本、标准 JSON 格式化与事件日志输出）、`MainUiLogicTest`（过滤/详情弹层跟随/大屏自适应阈值）、`ToneGeneratorTest`（正弦波 PCM 采样/左右声道发声生成），纯函数单测（例数以取数命令现取），`./gradlew test` 运行。
-**测试数量是易腐烂断言**：不在本处写死，运行时用 `grep -rh '@Test' app/src/test --include="*.kt" | wc -l` 现取（增删测试无需改本处）。插桩测试：`app/src/androidTest/` 含 `AudioChannelRepositoryImplInstrumentedTest`（真行为测试——`AudioDeviceInfo`/`AudioPlaybackConfiguration` 为 final 类无法 mock，故用 `AudioTrack` 播放指定用途静音音频驱动实测判定/累积/优先级路径），`./gradlew connectedDebugAndroidTest` 需连接设备运行：先按全局 skill `android-emulator-debug` 挑选真实设备（`adb devices -l` 状态 `device`、API/ABI 满足 `minSdk`），普通手机真机即可执行；车机音频通道行为结论必须来自目标车机真机。无合格真机时才用模拟器（限制与记录要求见下节「CI 门禁与本地验证分工」）。
+测试：`app/src/test/` 含 `ALSAScannerTest`（类型识别/声道配置/hw_params 解析/设备节点去重）、`ChannelTypeRulesTest`（关键词优先级/usage→类型映射）、`ChannelMergeLogicTest`（跨源去重/设备 key/活跃判定）、`AudioEventRepositoryTest`（事件记录/环形缓冲容量淘汰/清空）、`GetAudioChannelsUseCaseTest`（用例层编排）、`ShareReportFormatterTest`（分享报告文本、标准 JSON 格式化与事件日志输出）、`MainUiLogicTest`（过滤/详情弹层跟随/大屏自适应阈值）、`ToneGeneratorTest`（正弦波 PCM 采样/左右声道发声生成），纯函数单测（例数以取数命令现取），`./gradlew test --no-daemon` 运行。
+**测试数量是易腐烂断言**：不在本处写死，运行时用 `grep -rh '@Test' app/src/test --include="*.kt" | wc -l` 现取（增删测试无需改本处）。插桩测试：`app/src/androidTest/` 含 `AudioChannelRepositoryImplInstrumentedTest`（真行为测试——`AudioDeviceInfo`/`AudioPlaybackConfiguration` 为 final 类无法 mock，故用 `AudioTrack` 播放指定用途静音音频驱动实测判定/累积/优先级路径），`./gradlew connectedDebugAndroidTest --no-daemon` 需连接设备运行：先按全局 skill `android-emulator-debug` 挑选真实设备（Windows AVD 用 `win-adb devices -l`，Mac 真机用 `$ANDROID_HOME/platform-tools/adb devices -l`，本机 PATH 无 `adb`；状态 `device`、API/ABI 满足 `minSdk`；本机默认不在 Mac 跑 AVD），普通手机真机即可执行；车机音频通道行为结论必须来自目标车机真机。无合格真机时才用模拟器（限制与记录要求见下节「CI 门禁与本地验证分工」）。
 
 ## CI 门禁与本地验证分工
 
-重活（全量测试、构建、打包、E2E）一律交给 GitHub Actions，本地只跑秒级检查。
-完整流程见全局 skill `github-ci-flow`：开发分支推送 → `gh pr create` → `gh pr checks --watch`
-全绿 → `gh pr merge --rebase --delete-branch` → 本地 `git pull --ff-only` 并清理 worktree。
+重活（全量测试、构建、打包、E2E）一律交给 GitHub Actions，本地只跑秒级检查；
+PR 流程按全局 skill `github-ci-flow` 执行。
 
 - 本地（提交前，秒级）：**不跑 gradle**——本项目所有校验都是 `./gradlew` 任务，单次即分钟级，属重活。
 - **APK 构建默认走 GitHub workflow**：Debug 构建由 ci.yml 的 build job 承担，发布产物由 release.yml 在 tag 推送时构建并附到 GitHub Release；本地排障可临时 `./gradlew assembleDebug --no-daemon`（用后清理、不作为发布产物），发版产物仍必须由 tag 触发 release.yml。
@@ -39,7 +38,7 @@ Gradle 命令加 `--no-daemon` 的原因见全局 `toolchain-setup` skill（防 
   覆盖 Android Lint、debug 变体单元测试、Debug APK 构建、Release 构建（R8/minify + 资源收缩；
   无签名凭据时产出 unsigned APK 且不失败）。
 - CI 覆盖不到、必须真机验证的：`app/src/androidTest/` 的插桩测试
-  （`./gradlew connectedDebugAndroidTest`）需要连接设备，CI 的 ubuntu runner 无设备；
+  （`./gradlew connectedDebugAndroidTest --no-daemon`）需要连接设备，CI 的 ubuntu runner 无设备；
   仅当改动涉及音频检测/设备相关行为时，先在真机执行再合并。设备按真机优先选择（判定流程见
   全局 skill `android-emulator-debug`）：先枚举已连接、已授权、API/ABI 兼容的真机，普通手机
   真机即可跑插桩测试；音频通道行为结论必须来自目标车机真机。无合格真机才用模拟器，在走查记录
