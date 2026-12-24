@@ -56,5 +56,5 @@ PR 流程按全局 skill `github-ci-flow` 执行。
 - UI 功能：列表 + 类型过滤（`FlowRow` 自适应换行）；大屏/横屏自适应分栏（宽度 >= 720dp 自动切换为 Master-Detail 左右双栏，右栏常驻展示详情与试音面板）；小屏/竖屏点击卡片弹出 `ModalBottomSheet` 展示详情；通道发声测试（双声道/左声道/右声道正弦波发声测试，基于 AudioTrack setPreferredDevice 定向路由）；顶栏导出菜单支持纯文本报告与标准 JSON 配置导出（`Intent.ACTION_SEND`，无新权限）；第三方盒子集成：内置只读 `AudioChannelProvider`（`content://com.byd.audiochanneldetector.provider/channels`）支持跨进程免交互查询通道路由；通道事件日志与稳定性监控（实时监听热插拔、播放流变更与试音操作，内存环形缓冲最多 50 条）；刷新机制：播放开始/停止经 `AudioPlaybackCallback` 即时触发（400ms 防抖）+ 每 30s 轮询兜底 + 手动刷新；Android 12+ 启用 Material You 动态取色。
 - 展示文案统一：类型/声道/来源文案集中在 `ui/DisplayLabels`，详情页与分享报告共用，避免不一致。
 - 权限：无任何运行时权限（不申明存储/录音/网络权限）；音频信息经 AudioManager 公开 API 与 `/proc`、`/dev/snd` 节点读取。`/proc`、`/dev/snd` 在非 root 设备上可能不可读，结果以 Android API 为主源。
-- Git 忽略：`.gitignore` 至少忽略 `.gradle/`、`.idea/`、`build/`、`local.properties`、`.agents/worktrees/`。
+- Git 忽略：`.gitignore` 至少忽略 `.gradle/`、`.idea/`、`build/`、`local.properties`。
 - 设计参考：设计文档见 `docs/superpowers/specs/2026-05-31-byd-audio-channel-design.md` 与 `SPEC.md`，修改前先查阅。
